@@ -1,0 +1,5 @@
+import { database, error, json } from "@/lib/database";
+import { guardAdmin } from "@/lib/admin-auth";
+
+export async function GET(request:Request){const denied=await guardAdmin(request);if(denied)return denied;const result=await database().prepare("SELECT id, code, type, value, minimum_subtotal_cents AS minimumSubtotalCents, active FROM coupons ORDER BY id DESC").all();return json({coupons:result.results})}
+export async function POST(request:Request){const denied=await guardAdmin(request);if(denied)return denied;const body=await request.json().catch(()=>null) as Record<string,unknown>|null;const code=String(body?.code??"").trim().toUpperCase(),type=body?.type==="fixed"?"fixed":"percent",value=Number(body?.value),minimum=Number(body?.minimumSubtotalCents??0);if(!code||!Number.isInteger(value)||value<1)return error("Preencha o cupom corretamente.");try{const result=await database().prepare("INSERT INTO coupons (code, type, value, minimum_subtotal_cents, active) VALUES (?, ?, ?, ?, 1)").bind(code,type,value,minimum).run();return json({id:result.meta.last_row_id},{status:201})}catch{return error("Já existe um cupom com esse código.",409)}}
