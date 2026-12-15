@@ -11,7 +11,7 @@ As duas interfaces usam a mesma API e o mesmo banco Cloudflare D1. Preços e dis
 
 - cardápio por categorias, busca, detalhes do produto e sacola;
 - retirada ou entrega, dados do cliente e observações;
-- criação e acompanhamento de pedidos;
+- criação de pedidos na loja e acompanhamento de status no gestor;
 - cadastro, edição, exclusão e disponibilidade de produtos;
 - fila administrativa com alteração de status;
 - configurações básicas da loja;
@@ -29,17 +29,24 @@ Requisitos: Node.js 22.13 ou superior.
 ```powershell
 npm install
 npm run build
+```
+
+O banco local fica em `.wrangler/state`. Para inicializar um banco novo, aplique as migrações na ordem abaixo e carregue os dados iniciais.
+
+```powershell
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_great_absorbing_man.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0001_complete_ordering.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0002_whatsapp_notifications.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file db/seed.sql
+```
+
+Com o banco preparado, inicie o servidor local.
+
+```powershell
 npm run start
 ```
 
 Abra `http://127.0.0.1:8787/` para a loja e `http://127.0.0.1:8787/gestor` para o painel. No ambiente local, o código inicial de ativação é `local-demo`.
-
-O banco local fica em `.wrangler/state`. Para uma instalação nova, aplique a migração e a carga inicial:
-
-```powershell
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_great_absorbing_man.sql
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file db/seed.sql
-```
 
 ## Antes de publicar
 
@@ -51,8 +58,8 @@ O envio de fotos próprias dos produtos ainda não usa armazenamento R2; por enq
 
 ## Estrutura principal
 
-- `app/page.tsx` e `components/storefront.tsx`: loja pública;
-- `app/gestor/page.tsx` e `components/manager-app.tsx`: aplicativo administrativo;
+- `app/page.tsx`: loja pública;
+- `app/gestor/page.tsx`: aplicativo administrativo;
 - `app/api`: API pública e rotas protegidas do gestor;
 - `db/schema.ts`: estrutura do banco;
 - `drizzle`: migrações;
