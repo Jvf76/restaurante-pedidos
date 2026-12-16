@@ -10,7 +10,7 @@ type OrderRow = {
   discountCents:number; totalCents:number; whatsappOptIn:number;
   pickupMinMinutes:number; pickupMaxMinutes:number; estimatedMinMinutes:number; estimatedMaxMinutes:number;
 };
-type ItemRow = { productName:string; quantity:number; selectedOptions:string; note:string };
+type ItemRow = { productName:string; quantity:number; selectedOptions:string; note:string; riceChoice:string|null; beanChoice:string|null };
 
 export function whatsappConfiguration(){
   return {
@@ -32,7 +32,7 @@ function itemSummary(items:ItemRow[]){
   return items.map(item=>{
     let options:Array<{name:string}>=[];
     try{options=JSON.parse(item.selectedOptions||"[]")}catch{}
-    const details=[...options.map(option=>option.name),item.note].filter(Boolean);
+    const details=[item.riceChoice,item.beanChoice,...options.map(option=>option.name),item.note].filter(Boolean);
     return `${item.quantity}× ${item.productName}${details.length?`\n  • ${details.join("\n  • ")}`:""}`;
   }).join("\n");
 }
@@ -58,7 +58,7 @@ export async function notifyOrder(orderId:number,kind:WhatsAppKind):Promise<What
   const order=await db.prepare("SELECT o.id, o.public_code AS publicCode, o.customer_name AS customerName, o.customer_phone AS customerPhone, o.fulfillment_type AS fulfillmentType, o.neighborhood, o.payment_method AS paymentMethod, o.subtotal_cents AS subtotalCents, o.delivery_fee_cents AS deliveryFeeCents, o.discount_cents AS discountCents, o.total_cents AS totalCents, o.whatsapp_opt_in AS whatsappOptIn, s.pickup_min_minutes AS pickupMinMinutes, s.pickup_max_minutes AS pickupMaxMinutes, s.estimated_min_minutes AS estimatedMinMinutes, s.estimated_max_minutes AS estimatedMaxMinutes FROM orders o CROSS JOIN restaurant_settings s WHERE o.id = ? AND s.id = 1").bind(orderId).first<OrderRow>();
   if(!order||!order.whatsappOptIn)return{status:"not_requested"};
   if(kind==="out_for_delivery"&&order.fulfillmentType!=="delivery")return{status:"not_requested"};
-  const items=await db.prepare("SELECT product_name AS productName, quantity, selected_options AS selectedOptions, note FROM order_items WHERE order_id = ? ORDER BY id").bind(orderId).all<ItemRow>();
+  const items=await db.prepare("SELECT product_name AS productName, quantity, selected_options AS selectedOptions, note, rice_choice AS riceChoice, bean_choice AS beanChoice FROM order_items WHERE order_id = ? ORDER BY id").bind(orderId).all<ItemRow>();
   const recipient=normalizePhone(order.customerPhone);
   if(recipient.length<12)return{status:"failed",error:"Telefone do cliente inválido para WhatsApp."};
   const estimate=kind==="out_for_delivery"?`${order.estimatedMinMinutes}–${order.estimatedMaxMinutes} minutos`:order.fulfillmentType==="delivery"?`${order.estimatedMinMinutes}–${order.estimatedMaxMinutes} minutos`:`${order.pickupMinMinutes}–${order.pickupMaxMinutes} minutos`;

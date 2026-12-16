@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const restaurantSettings = sqliteTable("restaurant_settings", {
   id: integer("id").primaryKey().default(1),
@@ -15,6 +15,8 @@ export const restaurantSettings = sqliteTable("restaurant_settings", {
   paymentMethods: text("payment_methods").notNull().default('["pix","credit","debit","cash"]'),
   loyaltyEnabled: integer("loyalty_enabled", { mode: "boolean" }).notNull().default(true),
   loyaltyPointsPerReal: integer("loyalty_points_per_real").notNull().default(1),
+  dailyRiceOptionId: integer("daily_rice_option_id"),
+  dailyBeanOptionId: integer("daily_bean_option_id"),
   updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
 
@@ -36,6 +38,7 @@ export const products = sqliteTable("products", {
   visual: text("visual").notNull().default("linear-gradient(145deg,#ddad62,#85512d)"),
   available: integer("available", { mode: "boolean" }).notNull().default(true),
   sortOrder: integer("sort_order").notNull().default(0),
+  dailySidesEnabled: integer("daily_sides_enabled", { mode: "boolean" }).notNull().default(false),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, table => [index("products_category_idx").on(table.categoryId)]);
@@ -58,6 +61,22 @@ export const productOptions = sqliteTable("product_options", {
   active: integer("active", { mode: "boolean" }).notNull().default(true),
   sortOrder: integer("sort_order").notNull().default(0),
 }, table => [index("options_group_idx").on(table.groupId)]);
+
+export const sideOptions = sqliteTable("side_options", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  kind: text("kind", { enum: ["rice", "bean"] }).notNull(),
+  name: text("name").notNull(),
+  fixed: integer("fixed", { mode: "boolean" }).notNull().default(false),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, table => [index("side_options_kind_idx").on(table.kind), uniqueIndex("side_options_kind_name_unique").on(table.kind, table.name)]);
+
+export const demoSeedState = sqliteTable("demo_seed_state", {
+  id: integer("id").primaryKey(),
+  state: text("state").notNull(),
+  updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
 
 export const productRelations = sqliteTable("product_relations", {
   productId: integer("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
@@ -123,6 +142,8 @@ export const orderItems = sqliteTable("order_items", {
   quantity: integer("quantity").notNull(),
   note: text("note").notNull().default(""),
   selectedOptions: text("selected_options").notNull().default("[]"),
+  riceChoice: text("rice_choice"),
+  beanChoice: text("bean_choice"),
 }, table => [index("order_items_order_idx").on(table.orderId)]);
 
 export const orderStatusHistory = sqliteTable("order_status_history", {

@@ -14,7 +14,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const name = String(body.name ?? current.name).trim();
   if (!categoryId || !priceCents || !name) return error("Nome, categoria e preço precisam ser válidos.");
   const compareAt = Number(body.compareAtPriceCents ?? current.compare_at_price_cents ?? 0);
-  await database().prepare("UPDATE products SET category_id = ?, name = ?, description = ?, price_cents = ?, compare_at_price_cents = ?, image_url = ?, visual = ?, available = ?, sort_order = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(categoryId, name, String(body.description ?? current.description ?? "").trim(), priceCents, compareAt > priceCents ? compareAt : null, body.imageUrl ?? current.image_url ?? null, String(body.visual ?? current.visual), body.available === undefined ? current.available : body.available ? 1 : 0, Number(body.sortOrder ?? current.sort_order ?? 0), id).run();
+  await database().prepare("UPDATE products SET category_id = ?, name = ?, description = ?, price_cents = ?, compare_at_price_cents = ?, image_url = ?, visual = ?, available = ?, sort_order = ?, daily_sides_enabled = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(categoryId, name, String(body.description ?? current.description ?? "").trim(), priceCents, compareAt > priceCents ? compareAt : null, body.imageUrl ?? current.image_url ?? null, String(body.visual ?? current.visual), body.available === undefined ? current.available : body.available ? 1 : 0, Number(body.sortOrder ?? current.sort_order ?? 0), body.dailySidesEnabled === undefined ? current.daily_sides_enabled : body.dailySidesEnabled ? 1 : 0, id).run();
   return json({ ok: true });
 }
 

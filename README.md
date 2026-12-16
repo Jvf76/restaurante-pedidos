@@ -20,7 +20,8 @@ As duas interfaces usam a mesma API e o mesmo banco Cloudflare D1. Preços e dis
 - manifesto e service worker para instalar o gestor como aplicativo;
 - layout responsivo para computador e celular.
 - confirmação de pedido e aviso de saída para entrega pela WhatsApp Business Platform;
-- modo local de simulação e histórico de tentativas de envio.
+- modo local de simulação e histórico de tentativas de envio;
+- arroz e feijão do dia: em cada grupo, uma opção fixa (arroz branco ou feijão de caldo) e uma alternativa diária definida no gestor, escolhidas sem custo nos pratos habilitados.
 
 ## Executar localmente
 
@@ -31,14 +32,39 @@ npm install
 npm run build
 ```
 
-O banco local fica em `.wrangler/state`. Para inicializar um banco novo, aplique as migrações na ordem abaixo e carregue os dados iniciais.
+O banco local fica em `.wrangler/state`. Há três situações diferentes; use somente a que corresponde ao seu banco.
+
+### Banco novo com dados de demonstração
+
+Aplique as migrações na ordem e, por último, a carga de demonstração.
 
 ```powershell
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_great_absorbing_man.sql
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0001_complete_ordering.sql
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0002_whatsapp_notifications.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0003_daily_sides.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0004_daily_sides_defaults.sql
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file db/seed.sql
 ```
+
+`db/seed.sql` só grava dados em um banco exatamente como as migrações deixam: sem pedidos, sem nenhum dado de cardápio, bairros, cupons ou horários, com todas as configurações da loja no padrão e sem variedades de arroz e feijão além das criadas pela migração. Qualquer ajuste feito antes (por exemplo, fechar a loja ou definir um pedido mínimo) impede a carga, sem criar registro em `demo_seed_state`. Esse registro só é criado quando a carga de demonstração atende às condições e é iniciada. Em qualquer banco já preparado, inclusive se for executado de novo, ele não altera nada: produtos, preços, ofertas, variedades, escolhas do dia e exclusões feitas no gestor são preservados.
+
+### Atualizar um banco existente (ORD-002)
+
+Um banco criado antes do ORD-002 já tem as migrações `0000` a `0002` e dados reais ou personalizados. Aplique somente as duas migrações novas. **Não execute `db/seed.sql` nesse caso.**
+
+```powershell
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0003_daily_sides.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0004_daily_sides_defaults.sql
+```
+
+- `0003` cria `side_options` com Arroz branco e Feijão de caldo fixos, as colunas da alternativa do dia em `restaurant_settings`, a marcação `daily_sides_enabled` em `products` (desligada) e os nomes escolhidos (`rice_choice`, `bean_choice`) em `order_items`. Itens de pedidos antigos ficam com esses campos vazios.
+- `0004` cria a linha de configurações da loja, se faltar, e garante uma alternativa ativa por grupo. Se o grupo não tiver nenhuma, cria Arroz à grega ou Feijão tropeiro e os define como alternativa do dia. O gestor pode cadastrar outras variedades, trocar a alternativa e depois excluir as criadas.
+- Produtos, preços, ofertas, grupos de opções e histórico de pedidos não são alterados. Nenhum prato passa a oferecer a escolha automaticamente: habilite os pratos no editor de produtos do gestor.
+
+### Recuperar um banco com a migração 0003 já aplicada
+
+Se a `0003` já foi aplicada e uma alternativa do dia ficou vazia, pausada ou excluída, aplique `drizzle/0004_daily_sides_defaults.sql`. A migração pode ser repetida com segurança: só preenche o que está faltando ou inválido e mantém as escolhas válidas.
 
 Com o banco preparado, inicie o servidor local.
 
